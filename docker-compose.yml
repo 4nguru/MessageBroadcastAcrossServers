@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  # 1. Redis Service Instance
+  redis-server:
+    image: redis:7-alpine
+    container_name: redis_broker
+    ports:
+      - "6379:6379"
+
+  # 2. Coordinator Node Service
+  coordinator:
+    build: .
+    container_name: coord_node
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_HOST=redis-server
+    depends_on:
+      - redis-server
+    command: python -m uvicorn Coordinator:coord_server --host 0.0.0.0 --port 8000
+
+  # 3. Client Alpha Service Node
+  client-alpha:
+    build: .
+    container_name: client_alpha_node
+    ports:
+      - "8001:8001"
+    environment:
+      - COORDINATOR_URL=http://coordinator:8000
+      - REDIS_HOST=redis-server
+    depends_on:
+      - coordinator
+    command: python Client.py client_alpha 8001
+
+  # 4. Client Beta Service Node
+  client-beta:
+    build: .
+    container_name: client_beta_node
+    ports:
+      - "8002:8002"
+    environment:
+      - COORDINATOR_URL=http://coordinator:8000
+      - REDIS_HOST=redis-server
+    depends_on:
+      - coordinator
+    command: python Client.py client_beta 8002
